@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OLMo 3 dependency graph</title>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/layout-base@2.0.1/layout-base.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cose-base@2.2.0/cose-base.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape-cose-bilkent@4.1.0/cytoscape-cose-bilkent.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dagre@0.8.5/dist/dagre.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
+<style>
+  :root {
+    --fg: #222; --muted: #666; --bg: #fafafa; --border: #e0e0e0;
+    --accent: #e6c200;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; color: var(--fg); font-size: 13px; }
+  #app { display: grid; grid-template-columns: 300px 1fr 400px; height: 100vh; }
+  #sidebar, #details { overflow-y: auto; padding: 16px; background: var(--bg); }
+  #sidebar { border-right: 1px solid var(--border); }
+  #details { border-left: 1px solid var(--border); }
+  #graph { position: relative; background: #fff; }
+  h1 { font-size: 15px; margin: 0 0 6px 0; }
+  h2 { font-size: 11px; margin: 18px 0 8px 0; text-transform: uppercase; color: var(--muted); letter-spacing: 0.6px; }
+  .subject-badge { background: #fff4cc; border: 1px solid var(--accent); padding: 6px 10px; border-radius: 3px; font-size: 11px; margin-bottom: 12px; word-break: break-all; }
+  input[type=search], select { width: 100%; padding: 6px 8px; border: 1px solid #ccc; border-radius: 3px; font-size: 12px; margin-bottom: 8px; background: #fff; }
+  button { background: #fff; border: 1px solid #ccc; padding: 5px 10px; border-radius: 3px; cursor: pointer; font-size: 11px; margin-right: 4px; margin-bottom: 4px; }
+  button:hover { background: #eef; }
+  .filter-row { display: flex; align-items: center; margin: 3px 0; font-size: 12px; }
+  .filter-row input[type=checkbox] { margin: 0 6px 0 0; }
+  .filter-row label { cursor: pointer; flex: 1; }
+  .filter-row .count { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .legend-swatch { display: inline-block; width: 14px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }
+  .group-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin: 8px 0 4px 0; }
+  #counts { font-size: 11px; color: var(--muted); margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .details-empty { color: #999; font-style: italic; }
+  .details-field { margin-bottom: 12px; }
+  .details-field .lbl { font-size: 10px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.5px; margin-bottom: 3px; }
+  .details-field .val { font-size: 12px; word-break: break-word; line-height: 1.5; }
+  .evidence-entry { border-left: 2px solid #bbb; padding-left: 10px; margin-bottom: 10px; }
+  .evidence-entry a { color: #0b5bab; text-decoration: none; font-size: 11px; word-break: break-all; }
+  .evidence-entry a:hover { text-decoration: underline; }
+  .evidence-entry .exp { font-size: 11px; color: #333; margin-top: 4px; line-height: 1.45; }
+  code { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; background: #eef; padding: 1px 4px; border-radius: 2px; }
+  .rel-pill { display: inline-block; padding: 2px 8px; border-radius: 10px; color: white; font-size: 10px; font-weight: 500; font-family: 'SF Mono', Menlo, Consolas, monospace; }
+  .rel-list { max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: 3px; padding: 6px 8px; background: #fff; }
+  .rel-list .row { font-size: 11px; padding: 2px 0; line-height: 1.4; }
+  pre { margin: 0; font-size: 10px; white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <h1>OLMo 3 dependency graph</h1>
+    <div class="subject-badge">Subject: <strong id="subject-name"></strong></div>
+
+    <input type="search" id="search" placeholder="Search name / alias / id..." />
+    <button id="reset">Reset</button>
+    <button id="fit">Fit</button>
+    <button id="isolate-disabled" disabled>Isolate subtree</button>
+
+    <h2>Node types</h2>
+    <div id="nodefilters"></div>
+
+    <h2>Relation types</h2>
+    <div id="edgefilters"></div>
+
+    <h2>Layout</h2>
+    <select id="layout">
+      <option value="cose-bilkent">force (cose-bilkent)</option>
+      <option value="dagre-TB">DAG — top→bottom (dagre)</option>
+      <option value="dagre-LR">DAG — left→right (dagre)</option>
+      <option value="breadthfirst">tree (BFS from subject)</option>
+      <option value="concentric">concentric</option>
+      <option value="circle">circle</option>
+    </select>
+
+    <div id="counts"></div>
+  </div>
+
+  <div id="graph"></div>
+
+  <div id="details">
+    <h2>Details</h2>
+    <div id="details-body" class="details-empty">Click a node or edge.</div>
+  </div>
+</div>
+
+<script>
+// Color palette
+const NODE_COLORS = {
+  model: '#2b6cb0',
+  dataset: '#d68a00',
+};
+const EDGE_COLORS = {
+  pretrained_on: '#2ca02c',
+  post_trained_on: '#1f8b1f',
+  finetuned_from: '#9467bd',
+  distilled_from: '#8c1fcc',
+  derived_from_other: '#d62728',
+  training_data_generated_by: '#ff7f0e',
+  training_data_filtered_by: '#e67300',
+  training_data_rewritten_by: '#cc5200',
+  sibling_of: '#7f7f7f',
+  supersedes: '#444',
+  derived_from: '#17becf',
+  produced_by: '#0bb3c1',
+};
+const EDGE_GROUPS = [
+  ['training on', ['pretrained_on', 'post_trained_on']],
+  ['weight lineage', ['finetuned_from', 'distilled_from', 'derived_from_other']],
+  ['data production', ['training_data_generated_by', 'training_data_filtered_by', 'training_data_rewritten_by']],
+  ['dataset-subject', ['derived_from', 'produced_by']],
+  ['relational', ['sibling_of', 'supersedes']],
+];
+
+let cy, graph;
+
+async function main() {
+  const resp = await fetch('graph.json');
+  graph = await resp.json();
+  document.getElementById('subject-name').textContent = graph.subject;
+
+  // Build element arrays
+  const nodeEls = graph.nodes.map(n => ({
+    data: {
+      id: n.canonical_id,
+      label: n.name || n.canonical_id,
+      node_type: n.node_type,
+      isSubject: n.canonical_id === graph.subject,
+      raw: n,
+    }
+  }));
+  const edgeEls = graph.edges.map(e => ({
+    data: {
+      id: e.edge_id,
+      source: e.subject,
+      target: e.object,
+      relation_type: e.relation_type,
+      description: e.description,
+      evidence: e.evidence,
+    }
+  }));
+
+  document.getElementById('counts').textContent =
+    `${graph.nodes.length} nodes · ${graph.edges.length} edges`;
+
+  // Count nodes per type + edges per relation_type
+  const nodeCounts = {}, edgeCounts = {};
+  for (const n of graph.nodes) nodeCounts[n.node_type] = (nodeCounts[n.node_type] || 0) + 1;
+  for (const e of graph.edges) edgeCounts[e.relation_type] = (edgeCounts[e.relation_type] || 0) + 1;
+
+  // Build node filters
+  const nf = document.getElementById('nodefilters');
+  for (const [t, c] of Object.entries(NODE_COLORS)) {
+    const n = nodeCounts[t] || 0;
+    nf.insertAdjacentHTML('beforeend',
+      `<div class="filter-row"><input type="checkbox" id="nf_${t}" class="nfilter" value="${t}" checked><span class="legend-swatch" style="background:${c}"></span><label for="nf_${t}">${t}</label><span class="count">${n}</span></div>`);
+  }
+
+  // Build edge filters (grouped)
+  const ef = document.getElementById('edgefilters');
+  for (const [groupName, types] of EDGE_GROUPS) {
+    ef.insertAdjacentHTML('beforeend', `<div class="group-label">${groupName}</div>`);
+    for (const t of types) {
+      const n = edgeCounts[t] || 0;
+      const faded = n === 0 ? 'style="opacity:0.4"' : '';
+      ef.insertAdjacentHTML('beforeend',
+        `<div class="filter-row" ${faded}><input type="checkbox" id="ef_${t}" class="efilter" value="${t}" checked><span class="legend-swatch" style="background:${EDGE_COLORS[t]}"></span><label for="ef_${t}">${t}</label><span class="count">${n}</span></div>`);
+    }
+  }
+
+  // Register extensions
+  if (window.cytoscapeCoseBilkent) cytoscape.use(window.cytoscapeCoseBilkent);
+  if (window.cytoscapeDagre) cytoscape.use(window.cytoscapeDagre);
+
+  cy = cytoscape({
+    container: document.getElementById('graph'),
+    elements: { nodes: nodeEls, edges: edgeEls },
+    style: [
+      { selector: 'node', style: {
+        'label': 'data(label)',
+        'font-size': 9,
+        'text-wrap': 'wrap',
+        'text-max-width': 120,
+        'width': 22, 'height': 22,
+        'background-color': ele => NODE_COLORS[ele.data('node_type')] || '#888',
+        'border-width': 1, 'border-color': '#333',
+        'color': '#222',
+        'text-valign': 'bottom',
+        'text-margin-y': 3,
+      }},
+      { selector: 'node[?isSubject]', style: {
+        'width': 56, 'height': 56,
+        'border-width': 4, 'border-color': '#e6c200',
+        'font-weight': 'bold', 'font-size': 13,
+        'z-index': 10,
+      }},
+      { selector: 'edge', style: {
+        'line-color': ele => EDGE_COLORS[ele.data('relation_type')] || '#888',
+        'target-arrow-color': ele => EDGE_COLORS[ele.data('relation_type')] || '#888',
+        'target-arrow-shape': 'triangle',
+        'width': 1.5,
+        'curve-style': 'bezier',
+        'arrow-scale': 0.9,
+        'opacity': 0.7,
+      }},
+      { selector: 'node.hidden, edge.hidden', style: { 'display': 'none' } },
+      { selector: '.dimmed', style: { 'opacity': 0.1 } },
+      { selector: 'edge.highlight', style: { 'opacity': 1, 'width': 3, 'z-index': 99 } },
+      { selector: 'node.highlight', style: { 'border-color': '#e6c200', 'border-width': 3, 'z-index': 99, 'opacity': 1 } },
+    ],
+    layout: { name: 'cose-bilkent', idealEdgeLength: 110, nodeRepulsion: 8000, animate: 'end', animationDuration: 500 },
+    wheelSensitivity: 0.2,
+    minZoom: 0.1, maxZoom: 3,
+  });
+
+  cy.on('tap', 'node', e => showNode(e.target));
+  cy.on('tap', 'edge', e => showEdge(e.target));
+  cy.on('tap', evt => { if (evt.target === cy) clearSelection(); });
+
+  document.querySelectorAll('.nfilter, .efilter').forEach(cb => cb.addEventListener('change', applyFilters));
+  document.getElementById('search').addEventListener('input', applyFilters);
+  document.getElementById('reset').addEventListener('click', () => {
+    document.querySelectorAll('.nfilter, .efilter').forEach(cb => cb.checked = true);
+    document.getElementById('search').value = '';
+    applyFilters();
+    clearSelection();
+    cy.fit();
+  });
+  document.getElementById('fit').addEventListener('click', () => cy.fit());
+  document.getElementById('layout').addEventListener('change', e => runLayout(e.target.value));
+}
+
+function runLayout(name) {
+  let opts;
+  if (name === 'cose-bilkent') {
+    opts = { name: 'cose-bilkent', idealEdgeLength: 110, nodeRepulsion: 8000, animate: 'end', animationDuration: 500 };
+  } else if (name === 'dagre-TB') {
+    opts = { name: 'dagre', rankDir: 'TB', nodeSep: 40, rankSep: 80, animate: true };
+  } else if (name === 'dagre-LR') {
+    opts = { name: 'dagre', rankDir: 'LR', nodeSep: 25, rankSep: 80, animate: true };
+  } else if (name === 'breadthfirst') {
+    opts = { name: 'breadthfirst', roots: `#${CSS.escape(graph.subject)}`, directed: true, padding: 20, spacingFactor: 1.1, animate: true };
+  } else {
+    opts = { name, animate: true };
+  }
+  cy.layout(opts).run();
+}
+
+function applyFilters() {
+  const activeNodeTypes = new Set([...document.querySelectorAll('.nfilter:checked')].map(x => x.value));
+  const activeEdgeTypes = new Set([...document.querySelectorAll('.efilter:checked')].map(x => x.value));
+  const q = document.getElementById('search').value.trim().toLowerCase();
+
+  cy.batch(() => {
+    cy.nodes().forEach(n => {
+      const t = n.data('node_type');
+      const raw = n.data('raw');
+      const matchQ = !q ||
+        n.data('label').toLowerCase().includes(q) ||
+        n.id().toLowerCase().includes(q) ||
+        (raw.aliases || []).some(a => a.toLowerCase().includes(q));
+      const show = activeNodeTypes.has(t) && matchQ;
+      n.toggleClass('hidden', !show);
+    });
+    cy.edges().forEach(e => {
+      const t = e.data('relation_type');
+      const srcHidden = e.source().hasClass('hidden');
+      const tgtHidden = e.target().hasClass('hidden');
+      const show = activeEdgeTypes.has(t) && !srcHidden && !tgtHidden;
+      e.toggleClass('hidden', !show);
+    });
+  });
+}
+
+function clearSelection() {
+  cy.elements().removeClass('dimmed').removeClass('highlight');
+  const b = document.getElementById('details-body');
+  b.classList.add('details-empty');
+  b.textContent = 'Click a node or edge.';
+}
+
+function showNode(n) {
+  cy.elements().addClass('dimmed');
+  const nbhd = n.closedNeighborhood();
+  nbhd.removeClass('dimmed').addClass('highlight');
+
+  const raw = n.data('raw');
+  const out = n.outgoers('edge').not('.hidden');
+  const inc = n.incomers('edge').not('.hidden');
+  const outRows = out.map(e => `<div class="row"><span class="rel-pill" style="background:${EDGE_COLORS[e.data('relation_type')]}">${e.data('relation_type')}</span> → ${escHtml(e.target().data('label'))}</div>`).join('');
+  const incRows = inc.map(e => `<div class="row">${escHtml(e.source().data('label'))} <span class="rel-pill" style="background:${EDGE_COLORS[e.data('relation_type')]}">${e.data('relation_type')}</span> →</div>`).join('');
+
+  const b = document.getElementById('details-body');
+  b.classList.remove('details-empty');
+  b.innerHTML = `
+    <div class="details-field"><div class="lbl">Name</div><div class="val"><strong>${escHtml(raw.name)}</strong></div></div>
+    <div class="details-field"><div class="lbl">Canonical ID</div><div class="val"><code>${escHtml(raw.canonical_id)}</code></div></div>
+    <div class="details-field"><div class="lbl">Type</div><div class="val">${escHtml(raw.node_type)}</div></div>
+    <div class="details-field"><div class="lbl">Provider</div><div class="val">${escHtml(raw.provider || '')}</div></div>
+    ${raw.aliases && raw.aliases.length ? `<div class="details-field"><div class="lbl">Aliases</div><div class="val">${raw.aliases.map(escHtml).join(', ')}</div></div>` : ''}
+    ${raw.metadata ? `<div class="details-field"><div class="lbl">Metadata</div><div class="val"><pre>${escHtml(JSON.stringify(raw.metadata, null, 2))}</pre></div></div>` : ''}
+    ${out.length ? `<div class="details-field"><div class="lbl">Outgoing (${out.length})</div><div class="val"><div class="rel-list">${outRows}</div></div></div>` : ''}
+    ${inc.length ? `<div class="details-field"><div class="lbl">Incoming (${inc.length})</div><div class="val"><div class="rel-list">${incRows}</div></div></div>` : ''}
+  `;
+}
+
+function showEdge(e) {
+  cy.elements().addClass('dimmed');
+  e.removeClass('dimmed').addClass('highlight');
+  e.source().removeClass('dimmed').addClass('highlight');
+  e.target().removeClass('dimmed').addClass('highlight');
+
+  const rt = e.data('relation_type');
+  const evidence = (e.data('evidence') || []).map(ev =>
+    `<div class="evidence-entry"><a href="${escAttr(ev.source)}" target="_blank" rel="noopener noreferrer">${escHtml(ev.source)}</a><div class="exp">${escHtml(ev.explanation)}</div></div>`
+  ).join('');
+
+  const b = document.getElementById('details-body');
+  b.classList.remove('details-empty');
+  b.innerHTML = `
+    <div class="details-field"><div class="lbl">Edge</div><div class="val">
+      <strong>${escHtml(e.source().data('label'))}</strong><br>
+      <span class="rel-pill" style="background:${EDGE_COLORS[rt]}">${rt}</span><br>
+      → <strong>${escHtml(e.target().data('label'))}</strong>
+    </div></div>
+    <div class="details-field"><div class="lbl">Edge ID</div><div class="val"><code>${escHtml(e.id())}</code></div></div>
+    <div class="details-field"><div class="lbl">Description</div><div class="val">${escHtml(e.data('description'))}</div></div>
+    <div class="details-field"><div class="lbl">Evidence (${(e.data('evidence') || []).length})</div><div class="val">${evidence || '<em>none</em>'}</div></div>
+  `;
+}
+
+function escHtml(s) {
+  if (s == null) return '';
+  return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+function escAttr(s) { return escHtml(s); }
+
+main();
+</script>
+</body>
+</html>
