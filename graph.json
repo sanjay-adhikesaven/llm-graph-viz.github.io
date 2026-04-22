@@ -774,6 +774,17 @@
         "QwQ-32B",
         "QWQ 32B"
       ]
+    },
+    {
+      "node_type": "dataset",
+      "canonical_id": "tokyotech-llm/swallow-math",
+      "name": "SwallowMath",
+      "provider": "tokyotech-llm",
+      "aliases": [
+        "SwallowMath",
+        "swallow-math",
+        "SwallowMath v1"
+      ]
     }
   ],
   "edges": [
@@ -2698,6 +2709,44 @@
         {
           "source": "https://arxiv.org/abs/2506.20512",
           "explanation": "OctoThinker paper documents the two-stage Stable-then-Decay mid-training strategy and the MegaMath-Web-Pro-Max pipeline."
+        }
+      ]
+    },
+    {
+      "edge_id": "e_0135_cranemath_swallow_math_inspired_by",
+      "subject": "allenai/cranemath",
+      "object": "tokyotech-llm/swallow-math",
+      "relation_type": "inspired_by",
+      "description": "CraneMath adopts the SwallowMath rewrite recipe (rewrite FineMath-4+ documents into step-by-step math explanations) but substitutes Qwen3-32B for the original Llama-3.3-70B-Instruct rewriter.",
+      "evidence": [
+        {
+          "source": "https://arxiv.org/abs/2512.13961",
+          "explanation": "Olmo 3 paper, Section 3.5 (CraneMath): describes the FineMath-4+ rewrite pipeline and names the Qwen3-32B substitution relative to SwallowMath's Llama-based recipe."
+        },
+        {
+          "source": "https://huggingface.co/datasets/tokyotech-llm/swallow-math",
+          "explanation": "SwallowMath dataset card documents the original recipe: FineMath-4+ rewritten via Llama-3.3-70B-Instruct for boilerplate removal, context restoration, and step-by-step reformatting."
+        },
+        {
+          "source": "/mnt/data/Pasted text(16).txt",
+          "explanation": "Human annotations, 'Mid-training' block: 'SwallowMath is generated from FineMath4+ using Llama model ... Olmo3 instead rewrote using Qwen3 32B'."
+        }
+      ]
+    },
+    {
+      "edge_id": "e_0136_omr_rewrites_openmathreasoning_inspired_by",
+      "subject": "allenai/omr-rewrites",
+      "object": "nvidia/openmathreasoning",
+      "relation_type": "inspired_by",
+      "description": "OLMo 3 OMR Rewrites experimented with AoPS-forum-sourced problem rewrites, explicitly citing NVIDIA's OpenMathReasoning (Moshkov et al., 2025) as the motivating precedent on the AIO-2 Kaggle competition.",
+      "evidence": [
+        {
+          "source": "https://arxiv.org/abs/2512.13961",
+          "explanation": "Olmo 3 paper: 'Inspired by the success of Nvidia's OpenMathReasoning dataset on the AIO-2 Kaggle competition, we experimented with various rewrites sourced from AoPS forums (Moshkov et al., 2025). See Dolma3 repo for further details.'"
+        },
+        {
+          "source": "/mnt/data/Pasted text(16).txt",
+          "explanation": "Human annotations quote the paper passage above verbatim."
         }
       ]
     }

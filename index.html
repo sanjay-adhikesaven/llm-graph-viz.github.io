@@ -107,12 +107,14 @@ const EDGE_COLORS = {
   supersedes: '#444',
   derived_from: '#17becf',
   produced_by: '#0bb3c1',
+  inspired_by: '#e6194b',
 };
 const EDGE_GROUPS = [
   ['training on', ['pretrained_on', 'post_trained_on']],
   ['weight lineage', ['finetuned_from', 'distilled_from', 'derived_from_other']],
   ['data production', ['training_data_generated_by', 'training_data_filtered_by', 'training_data_rewritten_by']],
   ['dataset-subject', ['derived_from', 'produced_by']],
+  ['methodology', ['inspired_by']],
   ['relational', ['sibling_of', 'supersedes']],
 ];
 
